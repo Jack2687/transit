@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS reconciliation_accounts (
     updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY(workspace_id,account_id)
 );
+-- Transit-only preference, preserved across client inventory updates.
+ALTER TABLE reconciliation_accounts ADD COLUMN IF NOT EXISTS summary_excluded boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS reconciliation_sources (
     workspace_id text NOT NULL REFERENCES admin_accounts(id) ON DELETE CASCADE,
     source_id text NOT NULL,

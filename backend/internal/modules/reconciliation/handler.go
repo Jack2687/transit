@@ -25,6 +25,7 @@ func RegisterRoutes(mux *http.ServeMux, s *Service) {
 	mux.HandleFunc("GET /api/reconciliation/keys", h.keys)
 	mux.HandleFunc("PUT /api/reconciliation/settings", h.settings)
 	mux.HandleFunc("PUT /api/reconciliation/binding", h.binding)
+	mux.HandleFunc("PUT /api/reconciliation/exclusion", h.exclusion)
 	mux.HandleFunc("POST /api/reconciliation/discover", h.discover)
 	mux.HandleFunc("POST /api/reconciliation/run", h.run)
 }

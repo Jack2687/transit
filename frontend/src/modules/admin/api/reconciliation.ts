@@ -20,6 +20,8 @@ export interface ReconciliationAccount {
   name: string
   endpoint: string
   eligible: boolean
+  summaryExcluded: boolean
+  excludedBy?: string
   groups: string
   multiplier: string
   siteId: string

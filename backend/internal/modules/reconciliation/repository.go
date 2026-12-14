@@ -78,7 +78,13 @@ func (r *Repository) SaveInventory(ctx context.Context, workspace string, accoun
 	return tx.Commit(ctx)
 }
 func (r *Repository) Accounts(ctx context.Context, workspace string) ([]Account, error) {
-	rows, err := r.DB.Query(ctx, `SELECT account_id,name,endpoint,eligible,group_names,multiplier::text,site_id,key_id,key_name,binding_state,binding_note FROM reconciliation_accounts WHERE workspace_id=$1 ORDER BY eligible DESC,name,account_id`, workspace)
+	return readAccounts(ctx, r.DB, workspace)
+}
+
+func readAccounts(ctx context.Context, db interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, workspace string) ([]Account, error) {
+	rows, err := db.Query(ctx, `SELECT account_id,name,endpoint,eligible,group_names,multiplier::text,site_id,key_id,key_name,binding_state,binding_note,summary_excluded FROM reconciliation_accounts WHERE workspace_id=$1 ORDER BY eligible DESC,name,account_id`, workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -86,11 +92,12 @@ func (r *Repository) Accounts(ctx context.Context, workspace string) ([]Account,
 	result := []Account{}
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.Name, &a.Endpoint, &a.Eligible, &a.Groups, &a.Multiplier, &a.SiteID, &a.KeyID, &a.KeyName, &a.BindingState, &a.Note); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Endpoint, &a.Eligible, &a.Groups, &a.Multiplier, &a.SiteID, &a.KeyID, &a.KeyName, &a.BindingState, &a.Note, &a.SummaryExcluded); err != nil {
 			return nil, err
 		}
 		result = append(result, a)
 	}
+	markSharedExclusions(result)
 	return result, rows.Err()
 }
 func (r *Repository) Bind(ctx context.Context, workspace string, b Binding, key Key) error {

@@ -46,18 +46,20 @@ func (s Settings) Validate() error {
 }
 
 type Account struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Endpoint     string `json:"endpoint"`
-	Eligible     bool   `json:"eligible"`
-	Groups       string `json:"groups"`
-	Multiplier   string `json:"multiplier"`
-	SiteID       string `json:"siteId"`
-	KeyID        string `json:"keyId"`
-	KeyName      string `json:"keyName"`
-	BindingState string `json:"bindingState"`
-	Note         string `json:"note"`
-	Key          string `json:"-"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Endpoint        string `json:"endpoint"`
+	Eligible        bool   `json:"eligible"`
+	SummaryExcluded bool   `json:"summaryExcluded"`
+	ExcludedBy      string `json:"excludedBy,omitempty"`
+	Groups          string `json:"groups"`
+	Multiplier      string `json:"multiplier"`
+	SiteID          string `json:"siteId"`
+	KeyID           string `json:"keyId"`
+	KeyName         string `json:"keyName"`
+	BindingState    string `json:"bindingState"`
+	Note            string `json:"note"`
+	Key             string `json:"-"`
 }
 type Source struct{ ID, Side, AccountID, SiteID, KeyID, KeyName, Platform string }
 type Progress struct {

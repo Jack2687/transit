@@ -199,11 +199,26 @@ func (r *Repository) SubmitSummary(ctx context.Context, user, workspace string, 
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "summary-submit:"+workspace); err != nil {
+	if err = lockSummaryScope(ctx, tx, workspace); err != nil {
 		return 0, err
 	}
 	var initial = SummaryResult{Rows: []SummaryRow{}}
 	scopeAccount := q.AccountID
+	excluded := map[string]bool{}
+	if q.AccountID != "" {
+		accounts, e := readAccounts(ctx, tx, workspace)
+		if e != nil {
+			return 0, e
+		}
+		for _, a := range accounts {
+			if a.excluded() {
+				excluded[a.ID] = true
+			}
+		}
+		if excluded[q.AccountID] {
+			return 0, errExcluded
+		}
+	}
 	if q.BaseQueryID > 0 {
 		base, e := scanSummary(tx.QueryRow(ctx, `SELECT `+summaryColumns+` FROM reconciliation_summary_queries WHERE workspace_id=$1 AND user_id=$2 AND id=$3`, workspace, user, q.BaseQueryID))
 		if e != nil {
@@ -215,11 +230,14 @@ func (r *Repository) SubmitSummary(ctx context.Context, user, workspace string, 
 		if base.Status == "queued" || base.Status == "running" {
 			return 0, errors.New("原查询尚未结束，请完成后单独刷新")
 		}
-		index := summaryRowIndex(base.Result.Rows, q.AccountID)
-		if index < 0 {
+		if summaryRowIndex(base.Result.Rows, q.AccountID) < 0 {
 			return 0, errors.New("该账号不属于原查询结果")
 		}
-		initial.Rows = base.Result.Rows
+		initial.Rows = includedSnapshotRows(base.Result.Rows, excluded)
+		index := summaryRowIndex(initial.Rows, q.AccountID)
+		if index < 0 {
+			return 0, errExcluded
+		}
 		initial.Rows[index].Status = "queued"
 		initial.Rows[index].Error = ""
 		initial.Totals = aggregateTotals(initial.Rows)
@@ -333,10 +351,13 @@ func summaryGroups(accounts []Account, selected string) ([][]Account, error) {
 		if !a.Eligible {
 			continue
 		}
-		key := "account:" + a.ID
-		if a.BindingState == "bound" && a.SiteID != "" && a.KeyID != "" {
-			key = sourceID("upstream", "", a.SiteID, a.KeyID)
+		if a.excluded() {
+			if a.ID == selected {
+				return nil, errExcluded
+			}
+			continue
 		}
+		key := summaryGroupKey(a)
 		groups[key] = append(groups[key], a)
 		if a.ID == selected {
 			selectedKey = key
@@ -586,7 +607,7 @@ func (s *Service) runSummary(parent context.Context, user, workspace string, id 
 		}
 	}
 	if len(rows) == 0 {
-		message = "没有符合条件的启用调度API Key账号"
+		message = "没有纳入对账的启用调度 API Key 账号，请检查渠道对账设置"
 	}
 }
 func (h *Handler) querySummary(w http.ResponseWriter, r *http.Request) {

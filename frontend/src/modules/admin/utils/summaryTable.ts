@@ -1,4 +1,12 @@
-import type { BillingSite, ChannelSummaryRow, SavedSummary } from '../api/reconciliation'
+import type { BillingSite, ChannelSummaryRow, ReconciliationAccount, SavedSummary } from '../api/reconciliation'
+
+export function excludedAccountIds(accounts: ReconciliationAccount[]): Set<string> {
+ return new Set(accounts.filter(a => a.summaryExcluded || a.excludedBy).map(a => a.id))
+}
+
+export function includedSummaryRows(rows: ChannelSummaryRow[], excluded: Set<string>): ChannelSummaryRow[] {
+ return rows.filter(row => !row.accounts.some(a => excluded.has(a.id)))
+}
 
 export type SummarySortKey = 'account' | 'upstream' | 'requests' | 'revenue' | 'cost' | 'balance' | 'profit' | 'margin' | 'readTime'
 export type SummarySortDirection = 'asc' | 'desc'

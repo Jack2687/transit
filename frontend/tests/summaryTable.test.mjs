@@ -5,6 +5,18 @@ import ts from 'typescript'
 const source=await readFile(new URL('../src/modules/admin/utils/summaryTable.ts',import.meta.url),'utf8')
 const {outputText}=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}})
 const api=await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+test('excluding a failed channel restores visible profit without changing the saved snapshot',()=>{
+ const accounts=[{id:'1'},{id:'2',summaryExcluded:true},{id:'3',excludedBy:'2'}]
+ const saved=[row('1','8','3'),row('2','99',null,{status:'partial'}),row('3','12','1')]
+ const excluded=api.excludedAccountIds(accounts)
+ const visible=api.includedSummaryRows(saved,excluded)
+ assert.deepEqual(visible.map(r=>r.id),['1'])
+ assert.equal(api.summaryVisibleTotals(visible).profit,'5.000000000000')
+ assert.equal(api.summaryVisibleTotals(saved).profit,null)
+ assert.equal(api.includedSummaryRows(saved,new Set()).length,3)
+ assert.equal(api.includedSummaryRows([{...saved[0],accounts:[{id:'1'},{id:'2'}]}],excluded).length,0)
+ assert.equal(api.summaryVisibleTotals(api.includedSummaryRows(saved,new Set(['1','2','3']))).revenue,null)
+})
 const row=(id,amount,cost,options={})=>({id,accounts:[{id,name:`渠道${id}`,groups:'Pro',multiplier:'1'}],siteId:'a',siteName:'上游A',keyName:'Key',client:{amount,requests:Number(id),fetchedAt:'2026-12-10T10:00:00Z'},upstream:{amount:cost,fetchedAt:'2026-12-10T10:01:00Z',basis:'actual_cost'},profit:amount==null||cost==null?null:String(Number(amount)-Number(cost)),margin:'50',status:'success',...options})
 test('numeric sorting is numeric and always places missing values last',()=>{
  const data=[row('1','2','1'),row('2','100','1'),row('3',null,null)]
